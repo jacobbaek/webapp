@@ -55,9 +55,13 @@ def normalize_profile(provider, identity):
 def create_app(test_config=None):
     load_dotenv(Path(__file__).with_name(".env"))
     app = Flask(__name__, instance_relative_config=True)
+    azure_hostname = os.getenv("WEBSITE_HOSTNAME")
+    default_base_url = (
+        f"https://{azure_hostname}" if azure_hostname else "http://localhost:5000"
+    )
     app.config.from_mapping(
         SECRET_KEY=secrets.token_hex(32),
-        PUBLIC_BASE_URL=os.getenv("PUBLIC_BASE_URL", "http://localhost:5000"),
+        PUBLIC_BASE_URL=os.getenv("PUBLIC_BASE_URL", default_base_url),
         SESSION_TYPE="cachelib",
         SESSION_USE_SIGNER=True,
         SESSION_COOKIE_HTTPONLY=True,

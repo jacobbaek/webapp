@@ -201,6 +201,48 @@ class AppTests(unittest.TestCase):
         self.assertIn("frame-ancestors 'none'", response.headers["Content-Security-Policy"])
         self.assertEqual(self.client.get("/", base_url="http://attacker.test").status_code, 400)
 
+    def test_app_service_hostname_and_oauth_environment_settings(self):
+        env = {
+            "WEBSITE_HOSTNAME": "my-app.azurewebsites.net",
+            "NAVER_CLIENT_ID": "env-client",
+            "NAVER_CLIENT_SECRET": "env-secret",
+        }
+        with patch.dict("os.environ", env, clear=True), patch("app.load_dotenv"):
+            deployed = create_app({
+                "TESTING": True,
+                "SESSION_CACHELIB": self.app.config["SESSION_CACHELIB"],
+            })
+        client = deployed.test_client()
+        response = client.get("/login/naver", base_url="https://my-app.azurewebsites.net")
+        query = parse_qs(urlsplit(response.location).query)
+        self.assertEqual(query["client_id"], ["env-client"])
+        self.assertEqual(
+            query["redirect_uri"],
+            ["https://my-app.azurewebsites.net/auth/naver/callback"],
+        )
+        self.assertIn("Secure", response.headers["Set-Cookie"])
+        self.assertEqual(client.get("/", base_url="https://other.example").status_code, 400)
+
+    def test_public_base_url_overrides_app_service_hostname(self):
+        env = {
+            "WEBSITE_HOSTNAME": "my-app.azurewebsites.net",
+            "PUBLIC_BASE_URL": "https://custom.example",
+        }
+        with patch.dict("os.environ", env, clear=True), patch("app.load_dotenv"):
+            deployed = create_app({
+                "TESTING": True,
+                "SESSION_CACHELIB": self.app.config["SESSION_CACHELIB"],
+            })
+        self.assertEqual(deployed.config["PUBLIC_BASE_URL"], "https://custom.example")
+        self.assertEqual(
+            deployed.test_client().get("/", base_url="https://custom.example").status_code,
+            200,
+        )
+        self.assertEqual(
+            deployed.test_client().get("/", base_url="https://my-app.azurewebsites.net").status_code,
+            400,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

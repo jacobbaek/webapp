@@ -5,3 +5,4 @@ cachelib>=0.13,<0.14
 requests>=2.32,<3
 python-dotenv>=1.1,<2
 joserfc>=1.6.8,<2
+gunicorn>=23,<24; sys_platform != "win32"
