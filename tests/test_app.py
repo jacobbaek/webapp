@@ -1,13 +1,82 @@
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
 
 from authlib.integrations.base_client.errors import OAuthError
 from cachelib.file import FileSystemCache
+from dotenv import load_dotenv
 from joserfc.errors import BadSignatureError
 
 from app import create_app
+
+
+class EnvironmentConfigTests(unittest.TestCase):
+    def test_environment_variables_work_without_dotenv_file(self):
+        values = {
+            "PUBLIC_BASE_URL": "https://app.example.test",
+            "GOOGLE_CLIENT_ID": "google-client",
+            "GOOGLE_CLIENT_SECRET": "google-secret",
+            "MICROSOFT_CLIENT_ID": "microsoft-client",
+            "MICROSOFT_CLIENT_SECRET": "microsoft-secret",
+            "MICROSOFT_TENANT_ID": "11111111-2222-3333-4444-555555555555",
+            "NAVER_CLIENT_ID": "naver-client",
+            "NAVER_CLIENT_SECRET": "naver-secret",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            dotenv_path = Path(directory) / ".env"
+            with patch.dict("os.environ", values, clear=True), patch(
+                "app.load_dotenv", side_effect=lambda _: load_dotenv(dotenv_path)
+            ):
+                application = create_app({
+                    "TESTING": True,
+                    "SESSION_CACHELIB": FileSystemCache(directory),
+                })
+
+            for key, value in values.items():
+                with self.subTest(key=key):
+                    self.assertEqual(application.config[key], value)
+            self.assertTrue(application.config["SESSION_COOKIE_SECURE"])
+            client = application.test_client()
+            page = client.get("/login", base_url=values["PUBLIC_BASE_URL"])
+            for provider in ("google", "microsoft", "naver"):
+                with self.subTest(provider=provider):
+                    self.assertIn(f'href="/login/{provider}"'.encode(), page.data)
+                    oauth_client = application.extensions["oauth_clients"].create_client(provider)
+                    self.assertEqual(oauth_client.client_id, values[f"{provider.upper()}_CLIENT_ID"])
+                    self.assertEqual(
+                        oauth_client.client_secret, values[f"{provider.upper()}_CLIENT_SECRET"]
+                    )
+            response = client.get("/login/naver", base_url=values["PUBLIC_BASE_URL"])
+            self.assertEqual(
+                parse_qs(urlsplit(response.location).query)["redirect_uri"],
+                ["https://app.example.test/auth/naver/callback"],
+            )
+
+    def test_environment_variables_take_precedence_over_dotenv(self):
+        with tempfile.TemporaryDirectory() as directory:
+            dotenv_path = Path(directory) / ".env"
+            dotenv_path.write_text(
+                "PUBLIC_BASE_URL=http://localhost:5000\n"
+                "NAVER_CLIENT_ID=file-client\n"
+                "NAVER_CLIENT_SECRET=file-secret\n",
+                encoding="utf-8",
+            )
+            with patch.dict("os.environ", {
+                "PUBLIC_BASE_URL": "https://app.example.test",
+                "NAVER_CLIENT_ID": "environment-client",
+            }, clear=True), patch(
+                "app.load_dotenv", side_effect=lambda _: load_dotenv(dotenv_path)
+            ):
+                application = create_app({
+                    "TESTING": True,
+                    "SESSION_CACHELIB": FileSystemCache(directory),
+                })
+
+        self.assertEqual(application.config["PUBLIC_BASE_URL"], "https://app.example.test")
+        self.assertEqual(application.config["NAVER_CLIENT_ID"], "environment-client")
+        self.assertEqual(application.config["NAVER_CLIENT_SECRET"], "file-secret")
 
 
 class AppTests(unittest.TestCase):
