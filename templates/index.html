@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">YOUR PERSONAL SPACE</p>
+  <h1>반가워요.<br>여기는 당신의 공간입니다.</h1>
+  <p class="intro">익숙한 계정으로 간편하게 로그인하고,<br>나만의 프로필을 확인해 보세요.</p>
+  {% if session.get('user') %}
+    <a class="button primary" href="{{ url_for('profile') }}">내 정보 보기 <span aria-hidden="true">&rarr;</span></a>
+  {% else %}
+    <a class="button primary" href="{{ url_for('login') }}">Login <span aria-hidden="true">&rarr;</span></a>
+  {% endif %}
+  <div class="hero-note"><span class="status-dot"></span>Google · Microsoft · 네이버 계정 지원</div>
+</section>
+{% endblock %}

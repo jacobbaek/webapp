@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}요청 오류 · My Space{% endblock %}
+{% block content %}
+<section class="card">
+  <p class="eyebrow">{{ error.code }}</p>
+  <h1>요청을 처리할 수 없습니다.</h1>
+  <p class="muted">{{ error.description }}</p>
+  <a class="button primary" href="{{ url_for('index') }}">홈으로 돌아가기</a>
+</section>
+{% endblock %}

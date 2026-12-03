@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}내 정보 · My Space{% endblock %}
+{% block content %}
+<section class="card profile-card">
+  <p class="eyebrow">MY PROFILE</p>
+  <h1>내 정보</h1>
+  <p class="muted">현재 로그인한 본인의 정보만 표시됩니다.</p>
+  <dl class="profile-details">
+    <div><dt>이름</dt><dd>{{ user.name or '제공되지 않음' }}</dd></div>
+    <div><dt>이메일</dt><dd>{{ user.email or '제공되지 않음' }}</dd></div>
+    <div><dt>로그인 계정</dt><dd>{{ provider_names[user.provider] }}</dd></div>
+    <div><dt>사용자 ID</dt><dd class="subject">{{ user.id }}</dd></div>
+  </dl>
+  <form method="post" action="{{ url_for('logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <button class="button secondary" type="submit">로그아웃</button>
+  </form>
+</section>
+{% endblock %}
